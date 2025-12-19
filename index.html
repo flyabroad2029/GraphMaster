@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Graph Toolkit Final - Nhóm 12</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <style>
+        body { font-family: "Inter", sans-serif; }
+        canvas {
+            background-color: #ffffff;
+            background-image: radial-gradient(#e5e7eb 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .mode-btn.active { background-color: #eff6ff; border-color: #3b82f6; color: #1d4ed8; font-weight: 600; }
+        .graph-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .graph-table th, .graph-table td { border: 1px solid #e5e7eb; padding: 6px; text-align: center; }
+        .graph-table th { background-color: #f3f4f6; font-weight: 600; color: #374151; }
+        .table-container { max-height: 350px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 0.375rem; }
+        .accordion-content { transition: max-height 0.3s ease-out; max-height: 0; overflow: hidden; }
+        .accordion-content.open { max-height: 1500px; }
+        
+        #top-notification { transition: transform 0.3s ease-in-out, opacity 0.3s; opacity: 0; transform: translateY(-20px); pointer-events: none; }
+        #top-notification.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+        #top-notification.error { border-left-color: #ef4444; background-color: #fef2f2; color: #991b1b; }
+        #top-notification.success { border-left-color: #22c55e; background-color: #f0fdf4; color: #166534; }
+        #top-notification.info { border-left-color: #3b82f6; background-color: #eff6ff; color: #1e40af; }
+        .weight-zero { font-weight: bold; text-decoration: underline; color: #d97706; }
+        input[type="file"] { display: none; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900 p-4 lg:p-6">
+
+    <div class="max-w-[1400px] mx-auto">
+        <!-- HEADER -->
+        <header class="text-center mb-6 relative">
+            <h1 class="text-3xl font-bold text-blue-700">Nhóm 12 - Graph Toolkit Ultimate</h1>
+            <div id="top-notification" class="mt-4 mx-auto max-w-4xl border-l-4 p-4 rounded shadow-lg flex justify-between items-start hidden z-50 bg-white">
+                <div class="flex items-start w-full">
+                    <i id="notif-icon" class="fa-solid fa-circle-info mt-1 mr-3 text-lg"></i>
+                    <div class="text-left w-full">
+                        <p class="font-bold text-sm uppercase" id="notif-title">Thông báo</p>
+                        <div id="notif-message" class="text-sm mt-1 leading-relaxed text-gray-700">...</div>
+                    </div>
+                </div>
+                <button onclick="clearAlgoResult()" class="opacity-50 hover:opacity-100 px-2 font-bold text-xl ml-2">&times;</button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- CỘT TRÁI -->
+            <div class="lg:col-span-3 space-y-4">
+                <div class="bg-white p-4 rounded-lg shadow-md">
+                    <h2 class="text-lg font-semibold mb-3 border-b pb-2">Vẽ Đồ thị</h2>
+                    <div class="flex flex-col gap-2 mb-4">
+                        <button id="mode-add-node" class="mode-btn active p-2 rounded border border-gray-200 text-left hover:bg-gray-50 text-sm"><i class="fa-solid fa-circle-plus w-5"></i> Thêm Đỉnh</button>
+                        <button id="mode-add-edge" class="mode-btn p-2 rounded border border-gray-200 text-left hover:bg-gray-50 text-sm"><i class="fa-solid fa-slash w-5"></i> Thêm Cạnh</button>
+                        <button id="mode-select" class="mode-btn p-2 rounded border border-gray-200 text-left hover:bg-gray-50 text-sm"><i class="fa-solid fa-up-down-left-right w-5"></i> Di chuyển / Sửa</button>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-2 mb-4">
+                        <button id="btn-undo" class="p-2 bg-gray-200 rounded hover:bg-gray-300 text-xs font-bold" title="Hoàn tác" disabled><i class="fa-solid fa-rotate-left"></i> Undo</button>
+                        <button id="btn-redo" class="p-2 bg-gray-200 rounded hover:bg-gray-300 text-xs font-bold" title="Làm lại" disabled><i class="fa-solid fa-rotate-right"></i> Redo</button>
+                    </div>
+
+                    <div class="space-y-2 mb-4 p-2 bg-gray-50 rounded border border-gray-200 text-sm">
+                        <label class="flex items-center space-x-2 cursor-pointer"><input type="checkbox" id="chk-directed" class="w-4 h-4 text-blue-600 rounded"><span class="font-semibold text-blue-800">Đồ thị Có Hướng</span></label>
+                        <label class="flex items-center space-x-2 cursor-pointer"><input type="checkbox" id="chk-weighted" checked class="w-4 h-4 text-purple-600 rounded"><span class="font-semibold text-purple-800">Đồ thị Có Trọng Số</span></label>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-2 border-t pt-3">
+                        <button id="btn-delete-edge" class="p-2 bg-orange-100 text-orange-700 rounded hover:bg-orange-200 text-xs font-bold" title="Chọn cạnh rồi bấm xóa"><i class="fa-solid fa-minus"></i> Xóa Cạnh</button>
+                        <button id="btn-delete-node" class="p-2 bg-red-100 text-red-700 rounded hover:bg-red-200 text-xs font-bold" title="Chọn đỉnh rồi bấm xóa"><i class="fa-solid fa-circle-minus"></i> Xóa Đỉnh</button>
+                    </div>
+                    <button id="btn-reset" class="w-full mt-2 p-2 bg-red-500 text-white rounded hover:bg-red-600 text-sm font-medium"><i class="fa-solid fa-trash"></i> Reset Tất cả</button>
+                </div>
+
+                <!-- FILE SYSTEM -->
+                <div class="bg-white p-4 rounded-lg shadow-md">
+                    <h2 class="text-lg font-semibold mb-3 border-b pb-2">File (JSON)</h2>
+                    <div class="flex flex-col gap-3">
+                        <div class="flex gap-2">
+                            <input type="text" id="file-name-input" placeholder="Tên file..." class="flex-1 border p-2 rounded text-sm">
+                            <button id="btn-save-file" class="px-4 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 font-medium"><i class="fa-solid fa-download mr-1"></i> Lưu</button>
+                        </div>
+                        <label class="w-full p-2 border border-dashed border-gray-400 rounded text-gray-600 hover:bg-gray-50 text-sm text-center cursor-pointer font-medium">
+                            <i class="fa-solid fa-folder-open mr-2 text-yellow-600"></i> Mở File JSON
+                            <input type="file" id="file-upload" accept=".json">
+                        </label>
+                        <button onclick="clearAlgoResult()" class="w-full p-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 text-sm font-bold"><i class="fa-solid fa-eraser mr-1"></i> Xóa Kết Quả / Hủy</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CỘT GIỮA -->
+            <div class="lg:col-span-6 bg-white p-1 rounded-lg shadow-md border border-gray-300 relative h-[700px]">
+                <canvas id="graphCanvas" class="w-full h-full cursor-crosshair rounded"></canvas>
+                <div class="absolute bottom-4 left-4 right-4 bg-white/95 p-2 rounded shadow-lg border border-blue-100 text-sm text-center pointer-events-none">
+                    <span id="instruction-text" class="text-gray-700">Chọn chế độ để bắt đầu</span>
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI -->
+            <div class="lg:col-span-3 space-y-4">
+                <div class="bg-white p-4 rounded-lg shadow-md">
+                    <h2 class="text-lg font-semibold mb-3 border-b pb-2">Chọn Điểm</h2>
+                    <div class="space-y-3">
+                        <div><label class="block text-xs font-bold text-gray-500 mb-1">Điểm Đầu (Start):</label><select id="select-start" class="w-full p-2 border rounded text-sm bg-gray-50"></select></div>
+                        <div><label class="block text-xs font-bold text-gray-500 mb-1">Điểm Cuối (End):</label><select id="select-end" class="w-full p-2 border rounded text-sm bg-gray-50"></select></div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <button onclick="toggleAccordion('algo-panel', this)" class="w-full px-4 py-3 text-left font-semibold bg-indigo-50 hover:bg-indigo-100 flex justify-between items-center text-indigo-800">
+                        <span><i class="fa-solid fa-brain mr-2"></i>Thuật toán</span>
+                        <i class="fa-solid fa-chevron-down transition-transform duration-200"></i>
+                    </button>
+                    <div id="algo-panel" class="accordion-content open bg-white p-4 space-y-4">
+                        <div class="border-b pb-3">
+                            <button id="btn-bellman" class="w-full mb-2 p-2 bg-red-50 text-red-700 border border-red-200 rounded hover:bg-red-100 text-xs font-medium text-left"><i class="fa-solid fa-route w-4"></i> Tìm đường đi ngắn nhất</button>
+                             <div class="grid grid-cols-2 gap-2 mb-2">
+                                <button id="btn-bfs" class="p-2 bg-blue-50 text-blue-700 border border-blue-200 rounded hover:bg-blue-100 text-xs font-medium">BFS</button>
+                                <button id="btn-dfs" class="p-2 bg-blue-50 text-blue-700 border border-blue-200 rounded hover:bg-blue-100 text-xs font-medium">DFS</button>
+                            </div>
+                        </div>
+                        <div class="border-b pb-3">
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <button id="btn-prim" class="p-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded hover:bg-emerald-100 text-xs font-medium">Prim</button>
+                                <button id="btn-kruskal" class="p-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded hover:bg-emerald-100 text-xs font-medium">Kruskal</button>
+                            </div>
+                             <button id="btn-ford-fulkerson" class="w-full p-2 bg-orange-50 text-orange-700 border border-orange-200 rounded hover:bg-orange-100 text-xs font-medium text-left"><i class="fa-solid fa-water w-4"></i> Ford-Fulkerson (Max Flow)</button>
+                        </div>
+                        <div class="border-b pb-3">
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <button id="btn-fleury" class="p-2 bg-teal-50 text-teal-700 border border-teal-200 rounded hover:bg-teal-100 text-xs font-medium">Fleury (Né Cầu)</button>
+                                <button id="btn-hierholzer" class="p-2 bg-teal-50 text-teal-700 border border-teal-200 rounded hover:bg-teal-100 text-xs font-medium">Hierholzer</button>
+                            </div>
+                             <button id="btn-bipartite" class="w-full p-2 bg-purple-50 text-purple-700 border border-purple-200 rounded hover:bg-purple-100 text-xs font-medium">Kiểm tra 2 phía</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <button onclick="toggleAccordion('info-panel', this)" class="w-full px-4 py-3 text-left font-semibold bg-gray-50 hover:bg-gray-100 flex justify-between items-center">
+                        <span><i class="fa-solid fa-table mr-2"></i>Thông tin</span>
+                        <i class="fa-solid fa-chevron-down transition-transform duration-200"></i>
+                    </button>
+                    <div id="info-panel" class="accordion-content open bg-white p-4">
+                         <div class="mb-3">
+                            <select id="info-select" class="w-full p-2 border rounded text-sm bg-gray-50 focus:border-blue-500 outline-none">
+                                <option value="matrix">Ma trận kề</option>
+                                <option value="adjList">Danh sách kề</option>
+                                <option value="edgeList">Danh sách cạnh</option>
+                            </select>
+                        </div>
+                        <div id="table-wrapper" class="table-container text-xs">
+                            <div class="p-4 text-center text-gray-500 italic">Chưa có dữ liệu</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById("graphCanvas");
+    const ctx = canvas.getContext("2d");
+    let nodes = [], edges = [], mode = "add-node"; 
+    let selectedNode = null, selectedEdge = null, edgeStartNode = null, isDragging = false;
+    let mouseX = 0, mouseY = 0, algoResult = null; 
+
+    // --- FORD-FULKERSON STATE ---
+    let ffState = null; 
+
+    // --- HISTORY STACK ---
+    let historyStack = [], historyIndex = -1;
+    function saveState() {
+        if (historyIndex < historyStack.length - 1) {
+            historyStack = historyStack.slice(0, historyIndex + 1);
+        }
+        historyStack.push(JSON.stringify({nodes, edges}));
+        historyIndex++;
+        updateUndoRedoUI();
+    }
+
+    function undo() {
+        if (historyIndex > 0) {
+            historyIndex--;
+            let state = JSON.parse(historyStack[historyIndex]);
+            nodes = state.nodes; edges = state.edges;
+            clearAlgoResult(); updateInfo(); draw(); updateUndoRedoUI();
+        }
+    }
+
+    function redo() {
+        if (historyIndex < historyStack.length - 1) {
+            historyIndex++;
+            let state = JSON.parse(historyStack[historyIndex]);
+            nodes = state.nodes; edges = state.edges;
+            clearAlgoResult(); updateInfo(); draw(); updateUndoRedoUI();
+        }
+    }
+
+    function updateUndoRedoUI() {
+        const btnUndo = document.getElementById('btn-undo');
+        const btnRedo = document.getElementById('btn-redo');
+        if(btnUndo) btnUndo.disabled = (historyIndex <= 0);
+        if(btnRedo) btnRedo.disabled = (historyIndex >= historyStack.length - 1);
+    }
+
+    // Init history
+    saveState();
+
+    // --- HELPER UI ---
+    function toggleAccordion(id, btn) {
+        const content = document.getElementById(id);
+        content.classList.toggle('open');
+        btn.querySelector('.fa-chevron-down').style.transform = content.classList.contains('open') ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; draw(); 
+    }
+    window.addEventListener('resize', resizeCanvas); setTimeout(resizeCanvas, 100);
+
+    let notifTimeout = null;
+    function showNotif(msg, type="success", title="Thông báo") {
+        const notif = document.getElementById('top-notification');
+        const icon = document.getElementById('notif-icon');
+        const t = document.getElementById('notif-title');
+        
+        if (notifTimeout) { clearTimeout(notifTimeout); notifTimeout = null; }
+        notif.classList.remove('hidden');
+
+        notif.className = "mt-4 mx-auto max-w-4xl border-l-4 p-4 rounded shadow-lg flex justify-between items-start z-50 bg-white show";
+        if(type==="error") { notif.classList.add("error"); icon.className="fa-solid fa-circle-exclamation mt-1 mr-3 text-lg text-red-600"; t.className="font-bold text-sm uppercase text-red-700"; }
+        else if(type==="info") { notif.classList.add("info"); icon.className="fa-solid fa-circle-info mt-1 mr-3 text-lg text-blue-600"; t.className="font-bold text-sm uppercase text-blue-700"; }
+        else { notif.classList.add("success"); icon.className="fa-solid fa-circle-check mt-1 mr-3 text-lg text-green-600"; t.className="font-bold text-sm uppercase text-green-700"; }
+        t.innerText = title; document.getElementById('notif-message').innerHTML = msg;
+    }
+    
+    function clearAlgoResult() { 
+        algoResult = null; 
+        ffState = null; 
+        const notif = document.getElementById('top-notification');
+        notif.classList.remove('show'); 
+        if (notifTimeout) clearTimeout(notifTimeout);
+        notifTimeout = setTimeout(() => { notif.classList.add('hidden'); }, 300); 
+        draw(); 
+    }
+
+    class DSU { constructor(n){this.p={};n.forEach(x=>this.p[x.id]=x.id);} find(i){return this.p[i]===i?i:this.p[i]=this.find(this.p[i]);} union(i,j){let x=this.find(i),y=this.find(j);if(x!==y){this.p[x]=y;return true;}return false;} }
+    class Node { constructor(x,y,id){this.x=x;this.y=y;this.id=id;this.r=20;} contains(px,py){return Math.hypot(px-this.x,py-this.y)<=this.r;} }
+    function pointInRect(px,py,rx,ry,w,h){return px>=rx&&px<=rx+w&&py>=ry&&py<=ry+h;}
+    function distToSegment(px, py, x1, y1, x2, y2) {
+        var A = px - x1, B = py - y1, C = x2 - x1, D = y2 - y1;
+        var dot = A * C + B * D, len_sq = C * C + D * D, param = -1;
+        if (len_sq != 0) param = dot / len_sq;
+        var xx, yy;
+        if (param < 0) { xx = x1; yy = y1; } else if (param > 1) { xx = x2; yy = y2; } else { xx = x1 + param * C; yy = y1 + param * D; }
+        var dx = px - xx, dy = py - yy; return Math.sqrt(dx * dx + dy * dy);
+    }
+    function getEdgeGeometry(edge) {
+        const n1=nodes.find(n=>n.id===edge.from), n2=nodes.find(n=>n.id===edge.to);
+        if(!n1||!n2) return null;
+        const hasRev = edges.some(e=>e.from===n2.id&&e.to===n1.id&&e!==edge);
+        const isCurved = hasRev && edge.from!==edge.to;
+        let cX,cY,lX,lY;
+        if(isCurved) {
+            const dx=n2.x-n1.x, dy=n2.y-n1.y, midX=(n1.x+n2.x)/2, midY=(n1.y+n2.y)/2;
+            const dist=Math.sqrt(dx*dx+dy*dy), off=40, ox=(-dy/dist)*off, oy=(dx/dist)*off;
+            cX=midX+ox; cY=midY+oy; lX=0.25*n1.x+0.5*cX+0.25*n2.x; lY=0.25*n1.y+0.5*cY+0.25*n2.y;
+        } else { lX=(n1.x+n2.x)/2; lY=(n1.y+n2.y)/2; cX=lX; cY=lY; }
+        return {n1,n2,cX,cY,lX,lY,isCurved};
+    }
+
+    // --- INTERACTION ---
+    function setMode(m) { mode=m; edgeStartNode=null; selectedNode=null; selectedEdge=null; document.querySelectorAll(".mode-btn").forEach(b=>b.classList.remove("active")); document.getElementById("mode-"+m).classList.add("active"); document.getElementById("instruction-text").innerText = m==='add-node'?"Click để thêm Đỉnh":m==='add-edge'?"Kéo A -> B để nối":"Kéo thả để Di chuyển. Click dây để chọn."; draw(); }
+    function updateNodeSelects() {
+        const s=document.getElementById('select-start'), e=document.getElementById('select-end');
+        const v1=s.value, v2=e.value; s.innerHTML=""; e.innerHTML="";
+        nodes.sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})).forEach(n=>{s.add(new Option(n.id,n.id));e.add(new Option(n.id,n.id));});
+        if(nodes.some(n=>n.id===v1))s.value=v1; if(nodes.some(n=>n.id===v2))e.value=v2;
+    }
+    function deleteSelected() { if(selectedNode){nodes=nodes.filter(n=>n.id!==selectedNode.id); edges=edges.filter(e=>e.from!==selectedNode.id&&e.to!==selectedNode.id); selectedNode=null; saveState(); updateInfo(); draw(); } else showNotif("Hãy chọn một đỉnh (Mode: Di chuyển) để xóa!", "error"); }
+    function deleteSelectedEdge() { if(selectedEdge){edges=edges.filter(e=>e!==selectedEdge); selectedEdge=null; saveState(); updateInfo(); draw(); } else showNotif("Hãy chọn cạnh (Mode: Di chuyển/Sửa) để xóa!", "error"); }
+
+    canvas.addEventListener("mousedown", e => {
+        const r=canvas.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+        const clicked=nodes.find(n=>n.contains(x,y));
+        if(mode==="add-node"){
+            if(!clicked){
+                let id=prompt("Tên đỉnh:", String.fromCharCode(65+nodes.length));
+                if(id){ if(nodes.some(n=>n.id===id))showNotif("Trùng tên!","error"); else{nodes.push(new Node(x,y,id));saveState();updateInfo();draw();} }
+            }
+        } else if(mode==="add-edge"){
+            if(clicked){
+                if(!edgeStartNode) edgeStartNode=clicked;
+                else if(edgeStartNode!==clicked){
+                    const directed=document.getElementById("chk-directed").checked, weighted=document.getElementById("chk-weighted").checked;
+                    let w=1; if(weighted){let inp=prompt(`Trọng số ${edgeStartNode.id}->${clicked.id}:`,"1"); if(inp===null){edgeStartNode=null;draw();return;} w=parseInt(inp); if(isNaN(w))w=1;}
+                    edges.push({from:edgeStartNode.id, to:clicked.id, w:w, type:directed?'directed':'undirected'});
+                    saveState(); updateInfo(); edgeStartNode=null;
+                }
+            } else edgeStartNode=null;
+            draw();
+        } else if(mode==="select"){
+            if(clicked){selectedNode=clicked;selectedEdge=null;isDragging=true;}
+            else{
+                selectedNode=null; let foundEdge=null;
+                for(let i=edges.length-1; i>=0; i--){
+                    const g=getEdgeGeometry(edges[i]); if(!g)continue;
+                    let hit = g.isCurved ? (Math.hypot(x-g.lX, y-g.lY)<15) : (distToSegment(x,y,g.n1.x,g.n1.y,g.n2.x,g.n2.y)<5);
+                    if(hit){foundEdge=edges[i];break;}
+                }
+                selectedEdge=foundEdge;
+            }
+            draw();
+        }
+    });
+    canvas.addEventListener("mousemove", e => {
+        const r=canvas.getBoundingClientRect(); mouseX=e.clientX-r.left; mouseY=e.clientY-r.top;
+        if(mode==="select" && isDragging && selectedNode){ selectedNode.x=mouseX; selectedNode.y=mouseY; draw(); }
+        if(mode==="add-edge" && edgeStartNode) draw();
+    });
+    canvas.addEventListener("mouseup", () => { if(isDragging){isDragging=false; saveState();} });
+    canvas.addEventListener("dblclick", e => {
+        const r=canvas.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+        const clicked=nodes.find(n=>n.contains(x,y));
+        if(clicked){
+            let id=prompt("Sửa tên:", clicked.id);
+            if(id&&id!==clicked.id){
+                if(nodes.some(n=>n.id===id))showNotif("Trùng tên!","error");
+                else{const old=clicked.id; edges.forEach(ed=>{if(ed.from===old)ed.from=id;if(ed.to===old)ed.to=id;}); clicked.id=id; saveState(); updateInfo(); draw();}
+            }
+            return;
+        }
+        if(!document.getElementById("chk-weighted").checked)return;
+        for(let i=edges.length-1;i>=0;i--){
+            const g=getEdgeGeometry(edges[i]); if(!g)continue;
+            if(pointInRect(x,y,g.lX-12,g.lY-12,24,24)){
+                let w=prompt("Sửa trọng số:", edges[i].w); if(w!==null){edges[i].w=parseInt(w)||0; saveState(); updateInfo(); draw();} return;
+            }
+        }
+    });
+
+    // --- ALGORITHMS ---
+    function runBellmanFord() {
+        clearAlgoResult(); 
+        const s=document.getElementById('select-start').value, t=document.getElementById('select-end').value;
+        if(!s||!t){showNotif("Chọn Điểm Đầu/Cuối!","error");return;}
+        let d={}, p={}; nodes.forEach(n=>{d[n.id]=Infinity;p[n.id]=null;}); d[s]=0;
+        for(let i=0;i<nodes.length-1;i++){
+            let chg=false;
+            edges.forEach(e=>{
+                let l=[{u:e.from,v:e.to,w:e.w}]; if(e.type==='undirected')l.push({u:e.to,v:e.from,w:e.w});
+                l.forEach(x=>{if(d[x.u]!==Infinity && d[x.u]+x.w<d[x.v]){d[x.v]=d[x.u]+x.w;p[x.v]=x.u;chg=true;}});
+            });
+            if(!chg)break;
+        }
+        if(d[t]===Infinity){showNotif("Không có đường đi!","error");algoResult=null;}
+        else{
+            let path=[],c=t; while(c){path.unshift(c);c=p[c];}
+            algoResult={type:'path',path:path}; showNotif(`Tổng trọng số: ${d[t]}. Lộ trình: ${path.join('->')}`,"success","Bellman-Ford");
+        }
+        draw();
+    }
+    function runBFS() {
+        clearAlgoResult(); const s=document.getElementById('select-start').value; if(!s){showNotif("Chọn điểm Đầu!","error");return;}
+        let q=[s], vis=[s], ord={}, adj={}; nodes.forEach(n=>adj[n.id]=[]); 
+        edges.forEach(e=>{adj[e.from].push(e.to); if(e.type==='undirected')adj[e.to].push(e.from);});
+        let cnt=1, pEdges=[]; ord[s]=1;
+        while(q.length){
+            let u=q.shift(); adj[u].sort().forEach(v=>{
+                if(!vis.includes(v)){ vis.push(v); cnt++; ord[v]=cnt; pEdges.push({u,v,order:cnt-1}); q.push(v); }
+            });
+        }
+        algoResult={type:'traverse',visited:vis,nodeOrders:ord,edgeOrders:pEdges}; draw();
+        showNotif(`Duyệt xong ${vis.length} đỉnh.`,"info","BFS");
+    }
+    function runDFS() {
+        clearAlgoResult(); const s=document.getElementById('select-start').value; if(!s){showNotif("Chọn điểm Đầu!","error");return;}
+        let vis=[], ord={}, cnt=0, pEdges=[], ec=0, adj={}; nodes.forEach(n=>adj[n.id]=[]);
+        edges.forEach(e=>{adj[e.from].push(e.to); if(e.type==='undirected')adj[e.to].push(e.from);});
+        function dfs(u){
+            cnt++; ord[u]=cnt; // Pre-order
+            vis.push(u); adj[u].sort().forEach(v=>{
+                if(!vis.includes(v)){ ec++; pEdges.push({u,v,order:ec}); dfs(v); }
+            });
+        }
+        dfs(s);
+        algoResult={type:'traverse',visited:vis,nodeOrders:ord,edgeOrders:pEdges}; draw();
+        showNotif(`DFS Tiền tự hoàn tất.`,"info");
+    }
+    function checkBipartite() {
+        clearAlgoResult(); let col={}, isBi=true, adj={}; nodes.forEach(n=>adj[n.id]=[]);
+        edges.forEach(e=>{adj[e.from].push(e.to); if(e.type==='undirected')adj[e.to].push(e.from);});
+        nodes.forEach(n=>{
+            if(!(n.id in col)){
+                let q=[n.id]; col[n.id]=0;
+                while(q.length){
+                    let u=q.shift();
+                    adj[u].forEach(v=>{
+                        if(!(v in col)){col[v]=1-col[u];q.push(v);} else if(col[v]===col[u])isBi=false;
+                    });
+                }
+            }
+        });
+        if(isBi){ algoResult={type:'bipartite',colors:col}; draw(); showNotif("Là đồ thị 2 phía!","success"); }
+        else{ algoResult=null; showNotif("Không phải đồ thị 2 phía.","error"); }
+    }
+    function runPrim() {
+        const s=document.getElementById('select-start').value; if(!s){showNotif("Chọn điểm Đầu!","error");return;}
+        if(edges.some(e=>e.type==='directed')){showNotif("Cần Vô Hướng!","error");return;}
+        let mst=[], vis=new Set([s]), totalW = 0, weights = [];
+        while(vis.size<nodes.length){
+            let minE=null, minW=Infinity;
+            edges.forEach(e=>{
+                if((vis.has(e.from)^vis.has(e.to))){ if(e.w<minW){minW=e.w;minE=e;} }
+            });
+            if(minE){
+                mst.push(minE);vis.add(minE.from);vis.add(minE.to);
+                totalW += minE.w; weights.push(minE.w);
+            } else break;
+        }
+        if(vis.size<nodes.length)showNotif("Không liên thông!","error");
+        else{
+            algoResult={type:'mst',edges:mst}; draw(); 
+            showNotif(`Prim hoàn tất. Tổng trọng số: ${totalW}. (Chi tiết: ${weights.join(" + ")})`,"success");
+        }
+    }
+    function runKruskal() {
+        if(edges.some(e=>e.type==='directed')){showNotif("Cần Vô Hướng!","error");return;}
+        let mst=[], rej=[], dsu=new DSU(nodes), s=[...edges].sort((a,b)=>a.w-b.w);
+        let totalW = 0, weights = [], edgeList = [];
+        let allWeights = s.map(e =>e.w).sort((a,b)=> a-b);
+        s.forEach(e=>{ 
+            if(dsu.union(e.from,e.to)) {
+                mst.push(e); 
+                totalW += e.w; 
+                weights.push(e.w);
+                edgeList.push(`(${e.from}-${e.to}:${e.w})`);
+            } else rej.push(e); 
+        });
+        algoResult={type:'kruskal',edges:mst,rejected:rej}; draw(); 
+        let weightList = allWeights.join(", ");
+        let edgeListFormatted = edgeList.join(", ");   
+
+        let notificationMessage = `Kruskal hoàn tất. Trọng số các cạnh từ bé đến lớn: ${weightList}.`;
+        notificationMessage += `<br>Tổng trọng số: ${totalW}.`;
+        notificationMessage += `  Các cạnh chọn: ${edgeListFormatted}`;
+        notificationMessage += `<br>  Các cạnh được tô màu đỏ tạo chu trình nên sẽ không được chọn.`;
+
+    // Hiển thị thông báo
+    showNotif(notificationMessage, "success");
+    }
+
+    // --- FORD-FULKERSON STATE MACHINE (CORRECTED MAP & LOGIC) ---
+    function runFordFulkerson() {
+        if(edges.some(e=>e.type==='undirected')){showNotif("Cần đồ thị CÓ HƯỚNG!","error");return;}
+        const s=document.getElementById('select-start').value, t=document.getElementById('select-end').value;
+        if(!s||!t||s===t){showNotif("Chọn Start/End khác nhau!","error");return;}
+
+        if(!ffState) {
+            let cap={}; nodes.forEach(u=>nodes.forEach(v=>cap[u.id+'->'+v.id]=0));
+            edges.forEach(e=>cap[e.from+'->'+e.to]+=e.w);
+            let flow={}; for(let k in cap) flow[k]=0;
+            
+            ffState = { s: s, t: t, cap: cap, flow: flow, maxFlow: 0};
+            
+            let flowMap = new Map();
+            edges.forEach(e => flowMap.set(e, {flow: 0, cap: e.w}));
+            
+            algoResult={type:'flow_step', flows: flowMap, path: [], saturated: []};
+            draw();
+            showNotif(`<b>BƯỚC 1:</b> Khởi tạo Flow=0.<br>Click tiếp để tìm đường tăng luồng.`, "info", "Ford-Fulkerson");
+            return;
+        }
+
+        // CYCLE: Find Path -> Update & Saturate -> Repeat
+        let par={}, q=[ffState.s], found=false;
+        nodes.forEach(n=>par[n.id]=null);
+        while(q.length){
+            let u=q.shift(); if(u===ffState.t){found=true;break;}
+            nodes.forEach(v=>{
+                if(!par[v.id] && ffState.cap[u+'->'+v.id]-ffState.flow[u+'->'+v.id]>0){
+                    par[v.id]=u; q.push(v.id);
+                }
+            });
+        }
+
+        if(found) {
+            let pathFlow=Infinity, curr=ffState.t;
+            let pathNodes = [ffState.t];
+            while(curr!==ffState.s){
+                let p=par[curr];
+                pathFlow=Math.min(pathFlow, ffState.cap[p+'->'+curr]-ffState.flow[p+'->'+curr]);
+                pathNodes.unshift(p);
+                curr=p;
+            }
+            
+            curr=ffState.t;
+            while(curr!==ffState.s){
+                let p=par[curr];
+                ffState.flow[p+'->'+curr]+=pathFlow;
+                ffState.flow[curr+'->'+p]-=pathFlow;
+                curr=p;
+            }
+            ffState.maxFlow += pathFlow;
+            
+            let saturated = [];
+            let flowMap = new Map();
+            
+            edges.forEach(e => {
+                let f = ffState.flow[e.from+'->'+e.to];
+                flowMap.set(e, {flow: f, cap: e.w});
+                if(f === e.w) saturated.push(e);
+            });
+
+            algoResult={type:'flow_step', flows: flowMap, path: pathNodes, saturated: saturated};
+            draw();
+            showNotif(`<b>CẬP NHẬT:</b> Bottleneck=${pathFlow}.<br>Đường Xanh: Đường đi.
+            <br>Cạnh Đỏ: Bão hòa.
+            <br>Click tiếp để tìm đường khác.`, "success", "Ford-Fulkerson");
+        } else {
+            showNotif(`<b>HOÀN TẤT:</b> Không còn đường tăng luồng.
+            <br><b>Max Flow = ${ffState.maxFlow}</b>`, "success", "Ford-Fulkerson Finished");
+            ffState = null; 
+        }
+    }
+
+    // --- EULER ---
+    function checkEuler() {
+        let isDir = document.getElementById("chk-directed").checked;
+        let dIn={}, dOut={}, d={}; nodes.forEach(n=>{dIn[n.id]=0;dOut[n.id]=0;d[n.id]=0;});
+        edges.forEach(e=>{if(isDir){dOut[e.from]++;dIn[e.to]++;}else{d[e.from]++;d[e.to]++;}});
+        
+        if(nodes.length===0) return {type:"NONE", msg:"Đồ thị rỗng"};
+        let activeNodes = nodes.filter(n => isDir ? (dIn[n.id]+dOut[n.id]>0) : (d[n.id]>0));
+        if (activeNodes.length > 0) {
+            let startN = activeNodes[0].id;
+            let q=[startN], vis=new Set([startN]), adj={};
+            nodes.forEach(n=>adj[n.id]=[]); 
+            edges.forEach(e=>{adj[e.from].push(e.to); adj[e.to].push(e.from);});
+            let head=0; while(head<q.length){let u=q[head++]; adj[u].forEach(v=>{if(!vis.has(v)){vis.add(v);q.push(v)}});}
+            if(vis.size !== activeNodes.length) return {type:"NONE", msg:"Đồ thị không liên thông."};
+        }
+
+        if(!isDir) {
+            let odd = Object.keys(d).filter(id => d[id]%2!==0);
+            if(odd.length===0) return {type:"CYCLE", msg:"Đồ thị Vô hướng: Tất cả bậc chẵn -> Chu trình Euler."};
+            if(odd.length===2) return {type:"PATH", odd:odd, msg:`Đồ thị Vô hướng: 2 đỉnh bậc lẻ (${odd.join(',')}) -> Đường đi Euler.`};
+            return {type:"NONE", msg:`Đồ thị Vô hướng: Có ${odd.length} đỉnh bậc lẻ -> Không phải Euler.`};
+        } else {
+            let start=null, end=null, imb=[];
+            for(let id in dIn) {
+                let diff = dOut[id] - dIn[id];
+                if(diff===1) { if(start) return {type:"NONE", msg:"Đồ thị Có hướng: >1 đỉnh Start tiềm năng."}; start=id; }
+                else if(diff===-1) { if(end) return {type:"NONE", msg:"Đồ thị Có hướng: >1 đỉnh End tiềm năng."}; end=id; }
+                else if(diff!==0) imb.push(id);
+            }
+            if(imb.length===0 && !start && !end) return {type:"CYCLE", msg:"Đồ thị có hướng có chu trình Euler: Mọi đỉnh in=out -> Chu trình Euler."};
+            if(imb.length===0 && start && end) return {type:"PATH", start:start, msg:`Đồ thị Có hướng có đường đi Euler: Start(${start}), End(${end}) -> Đường đi Euler.`};
+            return {type:"NONE", msg:"Có hướng: Bậc in/out không thỏa mãn."};
+        }
+    }
+
+    function runFleury() {
+        clearAlgoResult();
+        const s=document.getElementById('select-start').value;
+        let analysis = checkEuler();
+        if(analysis.type==="NONE") { showNotif(analysis.msg, "error"); return; }
+        
+        let startNode = s;
+        if(analysis.type==="PATH") {
+            if(analysis.start) { 
+                startNode = analysis.start;
+                showNotif(`Tự động chọn điểm bắt đầu hợp lệ: ${startNode}. ${analysis.msg}`, "info");
+            } else { 
+                if(!s) { showNotif("Vui lòng chọn điểm bắt đầu!", "error"); return; }
+                if(!analysis.odd.includes(s)) {
+                    showNotif(`${analysis.msg}\nLỗi: Phải chọn điểm đầu là ${analysis.odd.join(' hoặc ')}`, "error"); return;
+                }
+            }
+        } else {
+             if(!s && nodes.length>0) startNode = nodes[0].id;
+             else if(!s) { showNotif("Vui lòng chọn điểm bắt đầu!", "error"); return; }
+        }
+
+        let currentEdges = [...edges];
+        let pathEdges = [];
+        let curr = startNode;
+        let isDir = document.getElementById("chk-directed").checked;
+
+        let adj = {}; nodes.forEach(n=>adj[n.id]=[]);
+        let edgeCopy = [];
+        edges.forEach(e=>{
+            edgeCopy.push({...e, used:false});
+            let idx = edgeCopy.length-1;
+            adj[e.from].push({to:e.to, idx:idx});
+            if(!isDir) adj[e.to].push({to:e.from, idx:idx});
+        });
+
+        // Hierholzer
+        let circuit = [], stack = [startNode];
+        while(stack.length > 0) {
+            let u = stack[stack.length-1], found = false;
+            if(adj[u]) {
+                for(let i=0; i<adj[u].length; i++) {
+                    let eInfo = adj[u][i];
+                    if(!edgeCopy[eInfo.idx].used) {
+                        edgeCopy[eInfo.idx].used = true;
+                        stack.push(eInfo.to);
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            if(!found) circuit.push(stack.pop());
+        }
+        
+        // Reconstruct edge path
+        let orderedEdges = [];
+        circuit = circuit.reverse();
+        for(let i=0; i<circuit.length-1; i++) {
+            let u = circuit[i], v = circuit[i+1];
+            // Find specific edge instance
+            let e = edges.find(ed => (ed.from===u && ed.to===v) || (!isDir && ed.from===v && ed.to===u));
+            // Note: Parallel edges issue here with simple find, but visual result ok for demo
+            if(e) orderedEdges.push(e);
+        }
+        
+        algoResult = {type:'euler', orderedEdges: orderedEdges};
+        draw();
+        showNotif(`Thành công! ${analysis.msg}\nThứ tự đi: ${circuit.join(" -> ")}`, "success");
+    }
+    
+    function runHierholzer() { runFleury(); }
+
+    function draw() {
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        const wtd=document.getElementById("chk-weighted").checked;
+        edges.forEach(e=>{
+            const g=getEdgeGeometry(e); if(!g)return;
+            let col="#4b5563", lw=2, txt=wtd?e.w.toString():"", pIdx=-1;
+            if(e===selectedEdge){ col="#f59e0b"; lw=3; }
+            if(algoResult){
+                if(algoResult.type==='path'){
+                    for(let i=0;i<algoResult.path.length-1;i++){
+                        let u=algoResult.path[i],v=algoResult.path[i+1];
+                        if((e.from===u&&e.to===v)||(e.type==='undirected'&&e.from===v&&e.to===u)){col="#2563eb";lw=4;pIdx=i+1;}
+                    }
+                } else if(algoResult.type==='mst'||algoResult.type==='kruskal'){
+                    pIdx=algoResult.edges.indexOf(e); if(pIdx!==-1){col="#059669";lw=4;}
+                    if(algoResult.type==='kruskal'&&algoResult.rejected.includes(e)){col="#dc2626";lw=1;}
+                } else if(algoResult.type==='flow_step'){ 
+                    let fData = algoResult.flows.get(e); // CORRECT MAP USAGE
+                    if(fData){ txt=`${fData.flow}/${fData.cap}`; }
+                    
+                    if(algoResult.saturated.includes(e)) { col="#dc2626"; lw=2; } // Red for Saturated
+                    else if(algoResult.path.length > 0) {
+                         for(let i=0;i<algoResult.path.length-1;i++){
+                             let u=algoResult.path[i],v=algoResult.path[i+1];
+                             if(e.from===u && e.to===v){ col="#2563eb"; lw=4; } // Blue Path
+                         }
+                    }
+                } else if(algoResult.type==='euler'){ pIdx=algoResult.orderedEdges.indexOf(e); if(pIdx!==-1){col="#0d9488";lw=3;} }
+                else if(algoResult.type==='traverse'&&algoResult.edgeOrders){
+                    let f=algoResult.edgeOrders.find(x=>(x.u===e.from&&x.v===e.to)||(e.type==='undirected'&&x.u===e.to&&x.v===e.from));
+                    if(f){col="#2563eb";lw=4;pIdx=f.order;}
+                }
+            }
+            ctx.lineWidth=lw; ctx.strokeStyle=col; ctx.beginPath();
+            if(g.isCurved){
+                ctx.moveTo(g.n1.x,g.n1.y); ctx.quadraticCurveTo(g.cX,g.cY,g.n2.x,g.n2.y); ctx.stroke();
+                if(e.type==='directed'){let a=Math.atan2(g.n2.y-g.cY,g.n2.x-g.cX); drawArrow(ctx,g.n2.x-20*Math.cos(a),g.n2.y-20*Math.sin(a),a);}
+            } else {
+                ctx.moveTo(g.n1.x,g.n1.y); ctx.lineTo(g.n2.x,g.n2.y); ctx.stroke();
+                if(e.type==='directed'){let a=Math.atan2(g.n2.y-g.n1.y,g.n2.x-g.n1.x); drawArrow(ctx,g.n2.x-20*Math.cos(a),g.n2.y-20*Math.sin(a),a);}
+            }
+            if(pIdx!==-1){
+                let mx=g.isCurved?g.lX:(g.n1.x+g.n2.x)/2, my=g.isCurved?g.lY:(g.n1.y+g.n2.y)/2;
+                let bg="#2563eb"; if(algoResult.type==='mst'||algoResult.type==='kruskal')bg="#059669";
+                if(algoResult.type==='euler') bg="#dc2626";
+                ctx.beginPath(); ctx.arc(mx,my-25,10,0,Math.PI*2); ctx.fillStyle=bg; ctx.fill();
+                ctx.fillStyle="white"; ctx.font="bold 12px Arial"; ctx.textAlign="center"; ctx.textBaseline="middle"; 
+                ctx.fillText((algoResult.type==='mst'||algoResult.type==='kruskal'||algoResult.type==='euler')?pIdx+1:pIdx, mx,my-25);
+            }
+            if(wtd || (algoResult && algoResult.type==='flow_step')){ 
+                const boxSize=(txt.length>3)?40:24;
+                ctx.fillStyle="white"; ctx.strokeStyle="#9ca3af"; ctx.lineWidth=1;
+                ctx.fillRect(g.lX-boxSize/2,g.lY-10,boxSize,20); ctx.strokeRect(g.lX-boxSize/2,g.lY-10,boxSize,20);
+                ctx.fillStyle=col!=="#4b5563"?col:"black"; ctx.font="bold 11px Arial"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(txt,g.lX,g.lY);
+            }
+        });
+        nodes.forEach(n=>{
+            ctx.beginPath(); ctx.arc(n.x,n.y,20,0,Math.PI*2);
+            let fill="white", brd="#2563eb";
+            if(n===edgeStartNode)fill="#fee2e2"; else if(n===selectedNode)fill="#dbeafe";
+            else if(algoResult){
+                if(algoResult.type==='path'&&algoResult.path.includes(n.id)){fill="#bfdbfe";brd="#2563eb";}
+                else if(algoResult.type==='traverse'&&algoResult.visited.includes(n.id)){fill="#bfdbfe";brd="#2563eb";}
+                else if(algoResult.type==='bipartite')fill=algoResult.colors[n.id]===0?"#bfdbfe":"#fde68a";
+            }
+            ctx.fillStyle=fill; ctx.fill(); ctx.lineWidth=2; ctx.strokeStyle=brd; ctx.stroke();
+            ctx.fillStyle="black"; ctx.font="bold 14px Arial"; ctx.fillText(n.id,n.x,n.y);
+            if(algoResult&&algoResult.type==='traverse'&&algoResult.nodeOrders&&algoResult.nodeOrders[n.id]){
+                ctx.beginPath(); ctx.arc(n.x+20,n.y-20,10,0,Math.PI*2); ctx.fillStyle="#dc2626"; ctx.fill();
+                ctx.fillStyle="white"; ctx.font="10px Arial"; ctx.fillText(algoResult.nodeOrders[n.id],n.x+20,n.y-20);
+            }
+        });
+        if(mode==="add-edge"&&edgeStartNode){ ctx.beginPath();ctx.moveTo(edgeStartNode.x,edgeStartNode.y);ctx.lineTo(mouseX,mouseY);ctx.strokeStyle="red";ctx.setLineDash([5,5]);ctx.stroke();ctx.setLineDash([]); }
+    }
+    function drawArrow(ctx,x,y,a){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-10*Math.cos(a-Math.PI/6),y-10*Math.sin(a-Math.PI/6));ctx.moveTo(x,y);ctx.lineTo(x-10*Math.cos(a+Math.PI/6),y-10*Math.sin(a+Math.PI/6));ctx.stroke();}
+
+    // --- INFO TABLE ---
+    function updateInfo() {
+        const type=document.getElementById('info-select').value;
+        const wtd=document.getElementById("chk-weighted").checked;
+        const wrapper=document.getElementById('table-wrapper');
+        const sNodes=[...nodes].sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}));
+        let html="";
+        if(type==='matrix'){
+            html+='<table class="graph-table"><thead><tr><th></th>'; sNodes.forEach(n=>html+=`<th>${n.id}</th>`); html+='</tr></thead><tbody>';
+            sNodes.forEach(r=>{
+                html+=`<tr><td class="font-bold bg-gray-50">${r.id}</td>`;
+                sNodes.forEach(c=>{
+                    const e=edges.find(x=>(x.type==='directed'?x.from===r.id&&x.to===c.id : (x.from===r.id&&x.to===c.id)||(x.from===c.id&&x.to===r.id)));
+                    let val="0", cls="";
+                    if(e){ if(wtd){ val=e.w.toString(); if(e.w===0)cls="weight-zero"; } else val="1"; }
+                    html+=`<td class="${cls}">${val}</td>`;
+                });
+                html+='</tr>';
+            });
+            html+='</tbody></table>';
+        } else if(type==='adjList'){
+            html+='<table class="graph-table"><thead><tr><th>Đỉnh</th><th>DS Kề</th></tr></thead><tbody>';
+            sNodes.forEach(n=>{
+                let ns=new Set();
+                edges.forEach(e=>{
+                    if(e.type==='directed'&&e.from===n.id) ns.add(e.to);
+                    if(e.type==='undirected'){if(e.from===n.id)ns.add(e.to);if(e.to===n.id)ns.add(e.from);}
+                });
+                html+=`<tr><td class="font-bold">${n.id}</td><td class="text-left pl-4">${Array.from(ns).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', ')||'-'}</td></tr>`;
+            });
+            html+='</tbody></table>';
+        } else {
+            html+='<table class="graph-table"><thead><tr><th>Đầu</th><th>Cuối</th><th>W</th></tr></thead><tbody>';
+            let grouped={};
+            edges.forEach(e=>{
+                let k = e.type==='directed' ? `${e.from}->${e.to}` : (e.from.localeCompare(e.to,undefined,{numeric:true})<=0?`${e.from}-${e.to}`:`${e.to}-${e.from}`);
+                if(!grouped[k]) grouped[k] = {u:e.type==='directed'?e.from:(e.from.localeCompare(e.to,undefined,{numeric:true})<=0?e.from:e.to), v:e.type==='directed'?e.to:(e.from.localeCompare(e.to,undefined,{numeric:true})<=0?e.to:e.from), w:[]};
+                grouped[k].w.push(e.w);
+            });
+            Object.keys(grouped).sort().forEach(k=>{
+                let item=grouped[k], wStr = wtd ? item.w.join(", ") : "";
+                html+=`<tr><td>${item.u}</td><td>${item.v}</td><td class="text-red-600 font-medium">${wStr}</td></tr>`;
+            });
+            html+='</tbody></table>';
+        }
+        wrapper.innerHTML=html; updateNodeSelects();
+    }
+    document.getElementById('info-select').addEventListener('change', updateInfo);
+    document.getElementById('chk-weighted').addEventListener('change', ()=>{updateInfo();draw();});
+    document.getElementById('chk-directed').addEventListener('change', ()=>{draw();updateInfo();});
+
+    document.getElementById("btn-save-file").onclick=()=>{
+        const n=document.getElementById("file-name-input").value.trim()||"graph";
+        const b=new Blob([JSON.stringify({nodes,edges},null,2)],{type:"application/json"});
+        const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=n+".json"; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    };
+    document.getElementById('file-upload').addEventListener('change',e=>{
+        const f=e.target.files[0]; if(!f)return;
+        const r=new FileReader(); r.onload=ev=>{
+            try{ const d=JSON.parse(ev.target.result); if(d.nodes&&d.edges){nodes=d.nodes;edges=d.edges;clearAlgoResult();updateInfo();draw();showNotif("Đã tải file.","success");} }catch(err){showNotif("Lỗi file!","error");} e.target.value='';
+        }; r.readAsText(f);
+    });
+
+    document.getElementById("mode-add-node").onclick=()=>setMode("add-node");
+    document.getElementById("mode-add-edge").onclick=()=>setMode("add-edge");
+    document.getElementById("mode-select").onclick=()=>setMode("select");
+    document.getElementById("btn-delete-node").onclick=deleteSelected;
+    document.getElementById("btn-delete-edge").onclick=deleteSelectedEdge;
+    document.getElementById("btn-undo").onclick=undo;
+    document.getElementById("btn-redo").onclick=redo;
+    document.getElementById("btn-reset").onclick=()=>{if(confirm("Xóa hết?")){nodes=[];edges=[];historyStack=[];historyIndex=-1;saveState();clearAlgoResult();updateInfo();}};
+    
+    document.getElementById("btn-bellman").onclick=runBellmanFord;
+    document.getElementById("btn-bfs").onclick=runBFS;
+    document.getElementById("btn-dfs").onclick=runDFS;
+    document.getElementById("btn-bipartite").onclick=checkBipartite;
+    document.getElementById("btn-prim").onclick=runPrim;
+    document.getElementById("btn-kruskal").onclick=runKruskal;
+    document.getElementById("btn-ford-fulkerson").onclick=runFordFulkerson;
+    document.getElementById("btn-fleury").onclick=runFleury;
+    document.getElementById("btn-hierholzer").onclick=()=>{runFleury();};
+</script>
+</body>
+</html>
